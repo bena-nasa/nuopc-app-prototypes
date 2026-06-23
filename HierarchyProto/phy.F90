@@ -121,14 +121,9 @@ module PHY
     type(ESMF_State)          :: importState, exportState
     type(ESMF_Grid)           :: gridIn
     type(ESMF_Grid)           :: gridOut
-<<<<<<< HEAD
-    type(ESMF_Field)          :: field, bobo
-    type(ESMF_StateItem_Flag) :: itemtype
-=======
     type(ESMF_Field)          :: field
     type(ESMF_StateItem_Flag) :: itemType
     type(ESMF_State)          :: nestedState
->>>>>>> stock_examples/develop
 
     rc = ESMF_SUCCESS
 
@@ -157,9 +152,6 @@ module PHY
     ! exportable field: precipitation_flux
     call NUOPC_Realize(exportState, grid=gridOut, &
       fieldName="precipitation_flux", &
-<<<<<<< HEAD
-      selection="realize_connected_remove_others", _RC)
-=======
       selection="realize_connected_remove_others", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
@@ -177,15 +169,10 @@ module PHY
     nestedState = exportState
 #endif
 
->>>>>>> stock_examples/develop
     ! exportable field: PHYEX
     call NUOPC_Realize(nestedState, grid=gridOut, &
       fieldName="PHYEX", &
       selection="realize_connected_remove_others", _RC)
-
-    bobo = ESMF_FieldCreate(gridOut, ESMF_TYPEKIND_R4,name="BOBO",ungriddedLBound=[1],ungriddedUBound=[72],_RC)
-    call NUOPC_Realize(exportState, bobo, _RC)
-
 
     call ESMF_StateGet(exportState, itemName="precipitation_flux", itemType=itemType, _RC)
     if (itemType==ESMF_STATEITEM_FIELD) then
@@ -193,12 +180,6 @@ module PHY
       call ESMF_FieldFill(field, dataFillScheme="sincos",  param1I4=0, param2I4=4, _RC)
     endif
 
-<<<<<<< HEAD
-    call ESMF_StateGet(exportState, itemName="PHYEX", itemType=itemType, _RC)
-    if (itemType==ESMF_STATEITEM_FIELD) then
-      call ESMF_StateGet(exportState, field=field, itemName="PHYEX", _RC)
-      call ESMF_FieldFill(field, dataFillScheme="sincos", param1I4=0, param2I4=5, _RC)
-=======
     call ESMF_StateGet(nestedState, itemName="PHYEX", &
       itemType=itemType, rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
@@ -217,7 +198,6 @@ module PHY
         line=__LINE__, &
         file=__FILE__)) &
         return  ! bail out
->>>>>>> stock_examples/develop
     endif
 
     ! write out the Fields in the exportState
@@ -279,9 +259,6 @@ module PHY
       call ESMF_StateGet(exportState, field=field, itemName="PHYEX", _RC)
       call ESMF_FieldFill(field, dataFillScheme="sincos", param1I4=step, param2I4=5, _RC)
     endif
-    call ESMF_StateGet(exportState, itemName="BOBO",field=field, _RC)
-    call ESMF_FieldGet(field,farrayPtr=ptr3d,_RC)
-    ptr3d=step
     ! write out the Fields in the importState
     status=ESMF_FILESTATUS_OLD
     if (step==1) status=ESMF_FILESTATUS_REPLACE

@@ -1,6 +1,7 @@
 #include "error_handling.h"
 module my_error_handling
    use esmf
+   use, intrinsic :: iso_c_binding
    implicit none
    private
 
