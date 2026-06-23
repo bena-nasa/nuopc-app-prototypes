@@ -1,6 +1,6 @@
 !==============================================================================
 ! Earth System Modeling Framework
-! Copyright 2002-2022, University Corporation for Atmospheric Research,
+! Copyright (c) 2002-2026, University Corporation for Atmospheric Research,
 ! Massachusetts Institute of Technology, Geophysical Fluid Dynamics
 ! Laboratory, University of Michigan, National Centers for Environmental
 ! Prediction, Los Alamos National Laboratory, Argonne National Laboratory,
@@ -138,6 +138,14 @@ module ATM
     ! exportable field: precipitation_flux
     call NUOPC_Advertise(exportState, &
       StandardName="precipitation_flux", name="precip", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+
+    ! exportable field: magnitude_of_surface_downward_stress
+    call NUOPC_Advertise(exportState, &
+      StandardName="magnitude_of_surface_downward_stress", name="msds", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -366,6 +374,19 @@ module ATM
       file=__FILE__)) &
       return  ! bail out
 
+    ! exportable field on Mesh: magnitude_of_surface_downward_stress
+    field = ESMF_FieldCreate(name="msds", mesh=meshOut, &
+      typekind=ESMF_TYPEKIND_R8, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    call NUOPC_Realize(exportState, field=field, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+
   end subroutine
 
   !-----------------------------------------------------------------------------
@@ -379,7 +400,7 @@ module ATM
     type(ESMF_Clock)            :: clock
     type(ESMF_State)            :: importState, exportState
     type(ESMF_VM)               :: vm
-    integer                     :: currentSsiPe
+    integer                     :: currentSsiPe, localPet
     character(len=160)          :: msgString
 
     rc = ESMF_SUCCESS
@@ -393,13 +414,14 @@ module ATM
       return  ! bail out
 
     ! Query for VM
-    call ESMF_GridCompGet(model, vm=vm, rc=rc)
+    call ESMF_GridCompGet(model, vm=vm, localPet=localPet, rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
       return  ! bail out
 
-    call ESMF_VMLog(vm, "ATM Advance(): ", ESMF_LOGMSG_INFO, rc=rc)
+    call ESMF_VMLog(vm, prefix="ATM Advance(): ", logMsgFlag=ESMF_LOGMSG_INFO, &
+      rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -410,13 +432,15 @@ module ATM
 !$omp parallel private(msgString, currentSsiPe)
 !$omp critical
 !$    call ESMF_VMGet(vm, currentSsiPe=currentSsiPe)
-!$    write(msgString,'(A,I4,A,I4,A,I4,A,I4,A,I4)') &
-!$      "thread_num=", omp_get_thread_num(), &
+!$    write(msgString,'(A,I4,A,I4,A,I4,A,I4,A,I4,A,I4)') &
+!$      "ATM: localPet=", localPet, &
+!$      "   thread_num=", omp_get_thread_num(), &
 !$      "   currentSsiPe=", currentSsiPe, &
 !$      "   num_threads=", omp_get_num_threads(), &
 !$      "   max_threads=", omp_get_max_threads(), &
 !$      "   num_procs=", omp_get_num_procs()
 !$    call ESMF_LogWrite(msgString, ESMF_LOGMSG_INFO, rc=rc)
+!$    print *, msgString
 !$omp end critical
 !$omp end parallel
 

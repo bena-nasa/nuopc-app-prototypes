@@ -1,12 +1,14 @@
 !==============================================================================
 ! Earth System Modeling Framework
-! Copyright 2002-2022, University Corporation for Atmospheric Research,
+! Copyright (c) 2002-2026, University Corporation for Atmospheric Research,
 ! Massachusetts Institute of Technology, Geophysical Fluid Dynamics
 ! Laboratory, University of Michigan, National Centers for Environmental
 ! Prediction, Los Alamos National Laboratory, Argonne National Laboratory,
 ! NASA Goddard Space Flight Center.
 ! Licensed under the University of Illinois-NCSA License.
 !==============================================================================
+
+#define USE_YAML
 
 module ESM
 
@@ -86,11 +88,11 @@ module ESM
     type(ESMF_Clock)              :: internalClock
     type(ESMF_GridComp)           :: child
     type(ESMF_CplComp)            :: connector
-    integer                       :: petCount, i
-    character(len=160)            :: petListString
+    integer                       :: i
     integer, allocatable          :: petList(:)
     type(ESMF_Info)               :: info
     type(ESMF_Config)             :: config
+    type(ESMF_HConfig)            :: hconfig, hconfigNode
     type(NUOPC_FreeFormat)        :: ff
 
     ! - diagnostics -
@@ -108,15 +110,24 @@ module ESM
       file=__FILE__)) &
       return  ! bail out
 
-    ! get the petCount
-    call ESMF_GridCompGet(driver, config=config, petCount=petCount, vm=vm, &
-      rc=rc)
+    ! get the config
+    call ESMF_GridCompGet(driver, config=config, vm=vm, rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
       return  ! bail out
 
-    call ESMF_VMLog(vm, "ESM SetModelServices() enter: ", ESMF_LOGMSG_INFO, rc=rc)
+#ifdef USE_YAML
+    ! config -> hconfig
+    call ESMF_ConfigGet(config, hconfig=hconfig, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+#endif
+
+    call ESMF_VMLog(vm, prefix="ESM SetModelServices() enter: ", &
+      logMsgFlag=ESMF_LOGMSG_INFO, rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -124,6 +135,26 @@ module ESM
 
     ! ATM
     ! - set up petList
+#ifdef USE_YAML
+    isFlag = ESMF_HConfigIsDefined(hconfig, keyString="ATM_petlist", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    if (isFlag) then
+      hconfigNode = ESMF_HConfigCreateAt(hconfig, keyString="ATM_petlist", &
+        rc=rc)
+      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+        line=__LINE__, &
+        file=__FILE__)) &
+        return  ! bail out
+      call NUOPC_IngestPetList(petList, hconfigNode, rc=rc)
+      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+        line=__LINE__, &
+        file=__FILE__)) &
+        return  ! bail out
+    endif
+#else
     ff = NUOPC_FreeFormatCreate(config, label="ATM_petlist:", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
@@ -134,9 +165,17 @@ module ESM
       line=__LINE__, &
       file=__FILE__)) &
       return  ! bail out
+#endif
     ! - set /NUOPC/Hint/PePerPet/MaxCount
-    call ESMF_InfoSet(info, key="/NUOPC/Hint/PePerPet/MaxCount", value=1, &
+    call ESMF_InfoSet(info, key="/NUOPC/Hint/PePerPet/MaxCount", value=2, &
       rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    ! - set /NUOPC/Hint/stdout/filename
+    call ESMF_InfoSet(info, key="/NUOPC/Hint/stdout/filename", &
+      value="atm.stdout.*", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -222,6 +261,26 @@ module ESM
 
     ! OCN
     ! - set up petList
+#ifdef USE_YAML
+    isFlag = ESMF_HConfigIsDefined(hconfig, keyString="OCN_petlist", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    if (isFlag) then
+      hconfigNode = ESMF_HConfigCreateAt(hconfig, keyString="OCN_petlist", &
+        rc=rc)
+      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+        line=__LINE__, &
+        file=__FILE__)) &
+        return  ! bail out
+      call NUOPC_IngestPetList(petList, hconfigNode, rc=rc)
+      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+        line=__LINE__, &
+        file=__FILE__)) &
+        return  ! bail out
+    endif
+#else
     ff = NUOPC_FreeFormatCreate(config, label="OCN_petlist:", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
@@ -232,9 +291,17 @@ module ESM
       line=__LINE__, &
       file=__FILE__)) &
       return  ! bail out
+#endif
     ! - set /NUOPC/Hint/PePerPet/MaxCount
     call ESMF_InfoSet(info, key="/NUOPC/Hint/PePerPet/MaxCount", value=1, &
       rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    ! - set /NUOPC/Hint/stdout/filename
+    call ESMF_InfoSet(info, key="/NUOPC/Hint/stdout/filename", &
+      value="ocn.stdout", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -304,7 +371,14 @@ module ESM
       line=__LINE__, &
       file=__FILE__)) &
       return  ! bail out
-    call NUOPC_CompAttributeSet(connector, name="Verbosity", value="high", rc=rc)
+    call NUOPC_CompAttributeSet(connector, name="Verbosity", value="high", &
+      rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    call NUOPC_CompAttributeSet(connector, name="ConnectionOptions", &
+      value=":extrapMethod=nearest_stod", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -317,7 +391,14 @@ module ESM
       line=__LINE__, &
       file=__FILE__)) &
       return  ! bail out
-    call NUOPC_CompAttributeSet(connector, name="Verbosity", value="high", rc=rc)
+    call NUOPC_CompAttributeSet(connector, name="Verbosity", value="high", &
+      rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    call NUOPC_CompAttributeSet(connector, name="ConnectionOptions", &
+      value=":extrapMethod=nearest_stod", rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -362,7 +443,8 @@ module ESM
       line=__LINE__, &
       file=__FILE__)) &
       return  ! bail out
-    call ESMF_VMLog(vm, "ESM SetModelServices() exit: ", ESMF_LOGMSG_INFO, rc=rc)
+    call ESMF_VMLog(vm, prefix="ESM SetModelServices() exit: ", &
+      logMsgFlag=ESMF_LOGMSG_INFO, rc=rc)
     if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
       line=__LINE__, &
       file=__FILE__)) &
@@ -427,7 +509,7 @@ module ESM
           return  ! bail out
         ! go through all of the entries in the cplList
         do j=1, cplListSize
-          if (trim(cplList(j))=="sea_surface_height_above_sea_level") then
+          if (index(cplList(j), "sea_surface_height_above_sea_level") > 0) then
             ! switch to ESMF_REGRIDMETHOD_NEAREST_STOD
             cplList(j) = trim(cplList(j))//":REMAPMETHOD=nearest_stod"// &
               ":srcMaskValues=1:dstMaskValues=2"
@@ -488,12 +570,14 @@ module ESM
       return  ! bail out
 
     do i=1, size(petLists)
-      write (msg,*) "GridComp petLists(",i,")= ", petLists(i)%ptr
-      call ESMF_LogWrite(trim(msg), ESMF_LOGMSG_INFO, rc=rc)
-      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
-        line=__LINE__, &
-        file=__FILE__)) &
-        return  ! bail out
+      if (associated(petLists(i)%ptr)) then
+        write (msg,*) "GridComp petLists(",i,")= ", petLists(i)%ptr
+        call ESMF_LogWrite(trim(msg), ESMF_LOGMSG_INFO, rc=rc)
+        if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+          line=__LINE__, &
+          file=__FILE__)) &
+          return  ! bail out
+      endif
     enddo
 
     deallocate(petLists)
@@ -510,12 +594,14 @@ module ESM
       return  ! bail out
 
     do i=1, size(petLists)
-      write (msg,*) "CplComp  petLists(",i,")= ", petLists(i)%ptr
-      call ESMF_LogWrite(trim(msg), ESMF_LOGMSG_INFO, rc=rc)
-      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
-        line=__LINE__, &
-        file=__FILE__)) &
-        return  ! bail out
+      if (associated(petLists(i)%ptr)) then
+        write (msg,*) "CplComp  petLists(",i,")= ", petLists(i)%ptr
+        call ESMF_LogWrite(trim(msg), ESMF_LOGMSG_INFO, rc=rc)
+        if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+          line=__LINE__, &
+          file=__FILE__)) &
+          return  ! bail out
+      endif
     enddo
 
     deallocate(petLists)

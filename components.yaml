@@ -4,17 +4,17 @@ nuopc_app-prototypes:
 
 ESMA_env:
   local: ./ESMA_env
-  remote: git@github.com:GEOS-ESM/ESMA_env.git
-  tag: v3.14.0
+  remote: ../ESMA_env.git
+  tag: v5.24.0
   develop: main
 
 ESMA_cmake:
   local: ./ESMA_cmake
-  remote: git@github.com:GEOS-ESM/ESMA_cmake.git
-  tag: v3.17.0
+  remote: ../ESMA_cmake.git
+  tag: v4.40.0
   develop: develop
 
 ecbuild:
   local: ./ESMA_cmake/ecbuild
-  remote: git@github.com:GEOS-ESM/ecbuild.git
-  tag: geos/v1.2.0
+  remote: ../ecbuild.git
+  tag: geos/v3.13.1

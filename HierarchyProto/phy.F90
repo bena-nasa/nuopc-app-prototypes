@@ -1,7 +1,7 @@
 #include "error_handling.h"
 !==============================================================================
 ! Earth System Modeling Framework
-! Copyright 2002-2022, University Corporation for Atmospheric Research,
+! Copyright (c) 2002-2026, University Corporation for Atmospheric Research,
 ! Massachusetts Institute of Technology, Geophysical Fluid Dynamics
 ! Laboratory, University of Michigan, National Centers for Environmental
 ! Prediction, Los Alamos National Laboratory, Argonne National Laboratory,
@@ -58,6 +58,7 @@ module PHY
 
     ! local variables
     type(ESMF_State)        :: importState, exportState
+    type(ESMF_State)        :: nestedState
 
     rc = ESMF_SUCCESS
 
@@ -78,11 +79,33 @@ module PHY
 #define WITHEXPORTFIELDS
 #ifdef WITHEXPORTFIELDS
 
-    call NUOPC_Advertise(exportState, StandardName="precipitation_flux", _RC)
+    ! exportable field: precipitation_flux
+    call NUOPC_Advertise(exportState, &
+      StandardName="precipitation_flux", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
 
-    call NUOPC_Advertise(exportState, StandardName="PHYEX", _RC)
+#define WITHCPLSET_off
+#ifdef WITHCPLSET
+    call NUOPC_AddNestedState(exportState, &
+      CplSet="TestCplSet", nestedState=nestedState, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+#else
+    nestedState = exportState
+#endif
 
-    call NUOPC_Advertise(exportState, StandardName="BOBO", _RC)
+    ! exportable field: PHYEX
+    call NUOPC_Advertise(nestedState, &
+      StandardName="PHYEX", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
 #endif
     call print_message("Advertise Phys")
 
@@ -98,8 +121,14 @@ module PHY
     type(ESMF_State)          :: importState, exportState
     type(ESMF_Grid)           :: gridIn
     type(ESMF_Grid)           :: gridOut
+<<<<<<< HEAD
     type(ESMF_Field)          :: field, bobo
     type(ESMF_StateItem_Flag) :: itemtype
+=======
+    type(ESMF_Field)          :: field
+    type(ESMF_StateItem_Flag) :: itemType
+    type(ESMF_State)          :: nestedState
+>>>>>>> stock_examples/develop
 
     rc = ESMF_SUCCESS
 
@@ -128,9 +157,29 @@ module PHY
     ! exportable field: precipitation_flux
     call NUOPC_Realize(exportState, grid=gridOut, &
       fieldName="precipitation_flux", &
+<<<<<<< HEAD
       selection="realize_connected_remove_others", _RC)
+=======
+      selection="realize_connected_remove_others", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+
+#ifdef WITHCPLSET
+    call ESMF_StateGet(exportState, itemName="TestCplSet", &
+      nestedState=nestedState, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+#else
+    nestedState = exportState
+#endif
+
+>>>>>>> stock_examples/develop
     ! exportable field: PHYEX
-    call NUOPC_Realize(exportState, grid=gridOut, &
+    call NUOPC_Realize(nestedState, grid=gridOut, &
       fieldName="PHYEX", &
       selection="realize_connected_remove_others", _RC)
 
@@ -144,10 +193,31 @@ module PHY
       call ESMF_FieldFill(field, dataFillScheme="sincos",  param1I4=0, param2I4=4, _RC)
     endif
 
+<<<<<<< HEAD
     call ESMF_StateGet(exportState, itemName="PHYEX", itemType=itemType, _RC)
     if (itemType==ESMF_STATEITEM_FIELD) then
       call ESMF_StateGet(exportState, field=field, itemName="PHYEX", _RC)
       call ESMF_FieldFill(field, dataFillScheme="sincos", param1I4=0, param2I4=5, _RC)
+=======
+    call ESMF_StateGet(nestedState, itemName="PHYEX", &
+      itemType=itemType, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+    if (itemType==ESMF_STATEITEM_FIELD) then
+      call ESMF_StateGet(nestedState, field=field, itemName="PHYEX", rc=rc)
+      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+        line=__LINE__, &
+        file=__FILE__)) &
+        return  ! bail out
+      call ESMF_FieldFill(field, dataFillScheme="sincos", &
+        param1I4=0, param2I4=5, rc=rc)
+      if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+        line=__LINE__, &
+        file=__FILE__)) &
+        return  ! bail out
+>>>>>>> stock_examples/develop
     endif
 
     ! write out the Fields in the exportState

@@ -1,7 +1,7 @@
 #include "error_handling.h"
 !==============================================================================
 ! Earth System Modeling Framework
-! Copyright 2002-2022, University Corporation for Atmospheric Research,
+! Copyright (c) 2002-2026, University Corporation for Atmospheric Research,
 ! Massachusetts Institute of Technology, Geophysical Fluid Dynamics
 ! Laboratory, University of Michigan, National Centers for Environmental
 ! Prediction, Los Alamos National Laboratory, Argonne National Laboratory,
@@ -75,10 +75,31 @@ module DYN
 #ifdef WITHIMPORTFIELDS
     ! importable field: sea_surface_temperature
     call NUOPC_Advertise(importState, &
-      StandardName="sea_surface_temperature", name="sst", _RC)
+      StandardName="sea_surface_temperature", name="sst", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+
+#define WITHCPLSET_off
+#ifdef WITHCPLSET
+    call NUOPC_AddNestedState(importState, &
+      CplSet="TestCplSet", nestedState=nestedState, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+#else
+    nestedState = importState
+#endif
+
     ! importable field: PHYEX
-    call NUOPC_Advertise(importState, StandardName="PHYEX", _RC)
-    call NUOPC_Advertise(importState, StandardName="BOBO", _RC)
+    call NUOPC_Advertise(nestedState, &
+      StandardName="PHYEX", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
 #endif
 
 #define WITHEXPORTFIELDS
@@ -94,7 +115,7 @@ module DYN
       StandardName="surface_net_downward_shortwave_flux", name="rsns", &
       SharePolicyField="share", _RC)
 
-#if 1
+#if 0
     call NUOPC_AddNestedState(exportState, &
       CplSet="TestingSet", nestedState=nestedState, _RC)
 
@@ -118,6 +139,7 @@ module DYN
     type(ESMF_State)        :: importState, exportState
     type(ESMF_Grid)         :: gridIn
     type(ESMF_Grid)         :: gridOut
+    type(ESMF_State)        :: nestedState
 
     type(ESMF_Field)        :: field, bobo
 
@@ -140,9 +162,25 @@ module DYN
     ! importable field: sea_surface_temperature
     call NUOPC_Realize(importState, grid=gridIn, &
       fieldName="sst", &
-      selection="realize_connected_remove_others", _RC)
+      selection="realize_connected_remove_others", rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+
+#ifdef WITHCPLSET
+    call ESMF_StateGet(importState, itemName="TestCplSet", &
+      nestedState=nestedState, rc=rc)
+    if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
+      line=__LINE__, &
+      file=__FILE__)) &
+      return  ! bail out
+#else
+    nestedState = importState
+#endif
+
     ! importable field: PHYEX
-    call NUOPC_Realize(importState, grid=gridIn, &
+    call NUOPC_Realize(nestedState, grid=gridIn, &
       fieldName="PHYEX", &
       selection="realize_connected_remove_others", _RC)
     bobo = ESMF_FieldCreate(gridIn,ESMF_TYPEKIND_R4, name="BOBO",ungriddedLBound=[1],ungriddedUBound=[72],_RC)

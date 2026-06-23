@@ -1,6 +1,6 @@
 !==============================================================================
 ! Earth System Modeling Framework
-! Copyright 2002-2022, University Corporation for Atmospheric Research,
+! Copyright (c) 2002-2026, University Corporation for Atmospheric Research,
 ! Massachusetts Institute of Technology, Geophysical Fluid Dynamics
 ! Laboratory, University of Michigan, National Centers for Environmental
 ! Prediction, Los Alamos National Laboratory, Argonne National Laboratory,
@@ -23,10 +23,23 @@ program esmApp
   type(ESMF_GridComp)     :: esmComp
   type(ESMF_Config)       :: config
   type(ESMF_VM)           :: vm
+  character(10)           :: configKey(2)
+
+#define USE_YAML
+
+#ifdef USE_YAML
+  configKey(1) = "ESMF"
+  configKey(2) = "APP"
+#endif
 
   ! Initialize ESMF
   call ESMF_Initialize(&
-    configFileName="nuopc.configure", &
+#ifdef USE_YAML
+    configFileName="nuopcRun.yaml", &
+    configKey=configKey, &
+#else
+    configFileName="nuopcRun.config", &
+#endif
     defaultGlobalResourceControl=.true., &
     defaultCalKind=ESMF_CALKIND_GREGORIAN, &
     config=config, &
@@ -42,7 +55,8 @@ program esmApp
     file=__FILE__)) &
     call ESMF_Finalize(endflag=ESMF_END_ABORT)
 
-  call ESMF_VMLog(vm, "esmApp VM init: ", ESMF_LOGMSG_INFO, rc=rc)
+  call ESMF_VMLog(vm, prefix="esmApp VM init: ", logMsgFlag=ESMF_LOGMSG_INFO, &
+    rc=rc)
   if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
     line=__LINE__, &
     file=__FILE__)) &
@@ -66,6 +80,8 @@ program esmApp
     file=__FILE__)) &
     call ESMF_Finalize(endflag=ESMF_END_ABORT)
 
+  print *, "Writing to stdout before ESM Initialize"
+
   ! Call Initialize for the earth system Component
   call ESMF_GridCompInitialize(esmComp, userRc=urc, rc=rc)
   if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
@@ -77,11 +93,13 @@ program esmApp
     file=__FILE__)) &
     call ESMF_Finalize(endflag=ESMF_END_ABORT)
 
-  call ESMF_VMLog(vm, "esmApp VM: ", ESMF_LOGMSG_INFO, rc=rc)
+  call ESMF_VMLog(vm, prefix="esmApp VM: ", logMsgFlag=ESMF_LOGMSG_INFO, rc=rc)
   if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
     line=__LINE__, &
     file=__FILE__)) &
     call ESMF_Finalize(endflag=ESMF_END_ABORT)
+
+  print *, "Writing to stdout before ESM Run"
 
   ! Call Run  for earth the system Component
   call ESMF_GridCompRun(esmComp, userRc=urc, rc=rc)
@@ -93,6 +111,8 @@ program esmApp
     line=__LINE__, &
     file=__FILE__)) &
     call ESMF_Finalize(endflag=ESMF_END_ABORT)
+
+  print *, "Writing to stdout before ESM Finalize"
 
   ! Call Finalize for the earth system Component
   call ESMF_GridCompFinalize(esmComp, userRc=urc, rc=rc)
@@ -112,7 +132,8 @@ program esmApp
     file=__FILE__)) &
     call ESMF_Finalize(endflag=ESMF_END_ABORT)
 
-  call ESMF_VMLog(vm, "esmApp VM final: ", ESMF_LOGMSG_INFO, rc=rc)
+  call ESMF_VMLog(vm, prefix="esmApp VM final: ", logMsgFlag=ESMF_LOGMSG_INFO, &
+    rc=rc)
   if (ESMF_LogFoundError(rcToCheck=rc, msg=ESMF_LOGERR_PASSTHRU, &
     line=__LINE__, &
     file=__FILE__)) &
